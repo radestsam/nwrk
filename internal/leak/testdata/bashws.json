@@ -1,0 +1,1 @@
+[{"type":"ip","ip":"203.0.113.9","country_name":"Germany","asn":"AS64500 Example Transit"},{"type":"dns","ip":"198.51.100.7","country_name":"Iran","asn":"AS64501 Example ISP"},{"type":"conclusion","ip":"DNS may be leaking."}]

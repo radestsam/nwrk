@@ -4,7 +4,7 @@
 
 Website: https://nwrk.ir
 
-> **Status: early development.** `nw doctor`, `nw diagnose`, `nw security inspect|interference`, `nw path ping|trace|mtu`, `nw reach`, the four measurements (`nw test dns|tcp|tls|http`), `nw network`, `nw config` and `nw community` work today. History and reports arrive in the next releases; see the [roadmap](docs/ROADMAP.md).
+> **Status: early development.** `nw doctor`, `nw diagnose`, `nw security inspect|interference|leak`, `nw path ping|trace|mtu`, `nw reach`, the four measurements (`nw test dns|tcp|tls|http`), `nw network`, `nw config` and `nw community` work today. History and reports arrive in the next releases; see the [roadmap](docs/ROADMAP.md).
 
 ## Install
 
@@ -32,6 +32,7 @@ Or download an archive from the [releases page](https://github.com/radestsam/nwr
 
 ```sh
 nw security interference example.com --resolver tls://9.9.9.9
+nw security leak
 nw path ping example.com
 nw doctor --region ir
 nw reach

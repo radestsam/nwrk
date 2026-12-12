@@ -73,3 +73,24 @@ func replaceType(base, extra string) string {
 }
 
 func contains(s, sub string) bool { return strings.Contains(s, sub) }
+
+func TestLeakSchema(t *testing.T) {
+	ok := `{"schema_version":"1","kind":"leak","run":{"id":"r","started_at":"2026-01-01T00:00:00Z","ended_at":"2026-01-01T00:00:01Z","command":"security leak","tool_version":"1","platform":{"os":"x","arch":"y"}},` +
+		`"egress":[{"family":"ipv4","status":"ok","ip":"203.0.113.9","tunnel_likely":false},{"family":"ipv6","status":"not_routable","tunnel_likely":false}],` +
+		`"dns":{"provider":"ipleak.net","status":"not_observed","resolvers":[]},"providers":[{"host":"ifconfig.co","purpose":"p"}],` +
+		`"findings":[{"id":"f-001","code":"DNS_RESOLVER_NOT_OBSERVED","severity":"info","summary":"s","measurement_ids":[],"layer":"leak"}]}`
+	if err := ValidateLeak([]byte(ok)); err != nil {
+		t.Fatal(err)
+	}
+	bad := map[string]string{
+		"wrong kind":     strings.Replace(ok, `"kind":"leak"`, `"kind":"test"`, 1),
+		"ok without ip":  strings.Replace(ok, `"ip":"203.0.113.9",`, ``, 1),
+		"bad status":     strings.Replace(ok, `not_routable`, `maybe`, 1),
+		"bad dns status": strings.Replace(ok, `not_observed`, `maybe`, 1),
+	}
+	for name, doc := range bad {
+		if err := ValidateLeak([]byte(doc)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

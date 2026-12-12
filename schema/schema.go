@@ -17,6 +17,11 @@ import (
 //go:embed report.v1.json
 var ReportV1 []byte
 
+// LeakV1 is the JSON Schema for the report of nw security leak.
+//
+//go:embed leak.v1.json
+var LeakV1 []byte
+
 var (
 	once     sync.Once
 	compiled *jsonschema.Schema
@@ -51,4 +56,35 @@ func ValidateReport(doc []byte) error {
 		return fmt.Errorf("not JSON: %w", err)
 	}
 	return s.Validate(v)
+}
+
+var (
+	leakOnce     sync.Once
+	leakCompiled *jsonschema.Schema
+	leakErr      error
+)
+
+// ValidateLeak checks a JSON document against the leak report schema.
+func ValidateLeak(doc []byte) error {
+	leakOnce.Do(func() {
+		d, err := jsonschema.UnmarshalJSON(bytes.NewReader(LeakV1))
+		if err != nil {
+			leakErr = err
+			return
+		}
+		c := jsonschema.NewCompiler()
+		if err := c.AddResource("leak.v1.json", d); err != nil {
+			leakErr = err
+			return
+		}
+		leakCompiled, leakErr = c.Compile("leak.v1.json")
+	})
+	if leakErr != nil {
+		return fmt.Errorf("compile schema: %w", leakErr)
+	}
+	var v any
+	if err := json.Unmarshal(doc, &v); err != nil {
+		return fmt.Errorf("not JSON: %w", err)
+	}
+	return leakCompiled.Validate(v)
 }

@@ -301,6 +301,69 @@ These come from `nw doctor` (see [Regions and presets](../regions/)). Findings t
 **When it can be wrong:**
 - A proxy setting does not mean the proxy is in use for any given program, and nw measures the direct path without it.
 
+## Findings of nw security leak
+
+Layer `leak`. The rules compare the results of the IP and DNS tests. They fire only when a tunnel is likely or when you set `--expect-egress`. All rules are at version 1.
+
+### EGRESS_FAMILY_MISMATCH
+
+**Fires when** the IPv4 and the IPv6 egress address have a different ASN or country. `warning`.
+
+**When it can be wrong:**
+- Some networks use different providers for IPv4 and IPv6 on purpose.
+- A dual-stack VPN can give each family a different exit.
+
+**Typical hypotheses:** one family leaves the tunnel; the VPN has separate exits for each family.
+
+### EGRESS_OUTSIDE_TUNNEL
+
+**Fires when** a tunnel is likely for one family and the other family goes through a physical interface. `warning`.
+
+**When it can be wrong:**
+- Interface names are a hint. A name such as `utun` or `tun` can belong to something that is not your VPN.
+- Some VPN clients leave one family outside the tunnel on purpose (split tunneling).
+
+**Typical hypotheses:** the VPN does not carry IPv6 (or IPv4); a split tunnel rule.
+
+### EGRESS_EXPECTATION_MISMATCH
+
+**Fires when** `--expect-egress` is set and the observed IP, ASN or country matches none of the values. `error`.
+
+**When it can be wrong:**
+- The provider database can be out of date for an address range.
+
+**Typical hypotheses:** the traffic does not leave through the expected exit; the VPN is off or reconnected to another exit.
+
+### DNS_RESOLVER_ASN_DIFFERS
+
+**Fires when** a resolver belongs to a different network than the egress address, and the operator is not a known public resolver operator (Google, Cloudflare, Quad9, OpenDNS, AdGuard). `warning`.
+
+**When it can be wrong:**
+- An ISP resolver is normal when the VPN does not carry DNS. That is the leak that this rule looks for.
+- A VPN can use a resolver from another operator on purpose.
+
+**Typical hypotheses:** DNS queries leave outside the tunnel; the VPN uses its own resolver at another operator.
+
+### DNS_RESOLVER_EXPECTATION_MISMATCH
+
+**Fires when** `--expect-egress` is set and a resolver matches none of the values. `error`.
+
+**When it can be wrong:**
+- A public resolver used through the tunnel has its own country and ASN, so an expectation about the egress network can fail for a good setup.
+
+**Typical hypotheses:** DNS queries leave outside the tunnel; the setup uses a public resolver.
+
+### DNS_RESOLVER_NOT_OBSERVED
+
+**Fires when** the DNS provider saw no resolver. `info`. This is not a result: nw cannot say whether DNS leaks.
+
+**When it can be wrong:**
+- A VPN client with fake-IP DNS answers locally, so the lookups never leave this machine.
+- A cache can answer the lookups.
+- A network can filter the test names.
+
+**Typical hypotheses:** fake-IP DNS in a VPN client; a cached answer; filtering of the test zone.
+
 ## Findings of nw reach
 
 These come from `nw reach` (see [Developer reachability](../reach/)). `nw reach` also reports `DNS_RESOLUTION_FAILURE` and `UNCLASSIFIED_FAILURE`, described above and below.

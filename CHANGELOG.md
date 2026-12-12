@@ -6,6 +6,12 @@ Every release has a hand-written entry. The release workflow publishes the match
 
 ## [Unreleased]
 
+### Added
+
+- `nw security leak [ip|dns]`, which shows the public address for IPv4 and IPv6 and the DNS resolvers that the network exposes, and flags a likely leak when a tunnel is detected or `--expect-egress` is set. It contacts `ifconfig.co` and `ipleak.net` (or `bash.ws`), prints the hosts on standard error first, and keeps results on this machine. `--dry-run` contacts nothing.
+- The config key `leak.provider` and the variable `NW_LEAK_PROVIDER`.
+- The JSON schema `schema/leak.v1.json` for the leak report.
+
 ## [0.6.0] - 2026-11-24
 
 The project moved to a new GitHub account. The repository is now `github.com/radestsam/nwrk`.
