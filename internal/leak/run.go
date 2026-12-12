@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/radestsam/nwrk/internal/domain"
+	"github.com/radestsam/nwrk/internal/leak/webrtc"
 )
 
 func newRunID() string {
@@ -66,7 +67,13 @@ func Run(ctx context.Context, o Options) (*Report, error) {
 	if err := ctx.Err(); err != nil {
 		return rep, err
 	}
-	rep.Findings = Evaluate(rep.Egress, rep.DNS, o.Expect)
+	if o.has(TestWebRTC) && o.WebRTC != nil {
+		rep.WebRTC = runWebRTC(ctx, o)
+		if err := ctx.Err(); err != nil {
+			return rep, err
+		}
+	}
+	rep.Findings = Evaluate(rep.Egress, rep.DNS, rep.WebRTC, o.Expect)
 	rep.Run.EndedAt = time.Now().UTC()
 	return rep, runErr
 }
@@ -147,4 +154,38 @@ func runDNS(ctx context.Context, o Options) (*DNS, error) {
 		d.Resolvers = append(d.Resolvers, Resolver{IP: r.IP, ASN: r.ASN, Org: r.Org, Country: r.Country})
 	}
 	return d, nil
+}
+
+func runWebRTC(ctx context.Context, o Options) *WebRTC {
+	w := &WebRTC{STUN: o.WebRTC.STUN(), Status: WebRTCCompleted, Candidates: []webrtc.Candidate{}}
+	res, err := o.WebRTC.Run(ctx)
+	if err != nil {
+		w.Status = WebRTCNotCompleted
+		return w
+	}
+	w.UserAgent = res.UserAgent
+	if res.Candidates != nil {
+		w.Candidates = res.Candidates
+	}
+	return w
+}
+
+// BrowserRunner is the WebRTCRunner that opens the local page in the
+// browser of the user.
+type BrowserRunner struct {
+	Server STUNServer
+	// NoOpen prints the page URL and does not open the browser.
+	NoOpen bool
+	// ShowURL receives the page URL when the user must open it by hand.
+	ShowURL func(url string)
+	// Wait is the longest wait for the browser. Default: 30 seconds.
+	Wait time.Duration
+}
+
+// STUN implements WebRTCRunner.
+func (b BrowserRunner) STUN() string { return b.Server.Addr }
+
+// Run implements WebRTCRunner.
+func (b BrowserRunner) Run(ctx context.Context) (webrtc.Result, error) {
+	return webrtc.Collector{STUN: b.Server.Addr, NoOpen: b.NoOpen, ShowURL: b.ShowURL, Wait: b.Wait}.Run(ctx)
 }

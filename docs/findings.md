@@ -303,7 +303,7 @@ These come from `nw doctor` (see [Regions and presets](../regions/)). Findings t
 
 ## Findings of nw security leak
 
-Layer `leak`. The rules compare the results of the IP and DNS tests. They fire only when a tunnel is likely or when you set `--expect-egress`. All rules are at version 1.
+Layer `leak`. The rules compare the results of the IP, DNS and WebRTC tests. They fire only when a tunnel is likely or when you set `--expect-egress`. All rules are at version 1.
 
 ### EGRESS_FAMILY_MISMATCH
 
@@ -363,6 +363,37 @@ Layer `leak`. The rules compare the results of the IP and DNS tests. They fire o
 - A network can filter the test names.
 
 **Typical hypotheses:** fake-IP DNS in a VPN client; a cached answer; filtering of the test zone.
+
+### WEBRTC_LOCAL_ADDRESS_EXPOSED
+
+**Fires when** the browser reports a host candidate with a private, link-local or shared (carrier-grade NAT) address that is not hidden behind a `.local` name. `warning`.
+
+**When it can be wrong:**
+- Any web page can read these addresses, and a VPN does not hide them. Whether that matters depends on how sensitive your local network is.
+- Some browsers hide local addresses behind a `.local` name by default. Those are not reported here.
+
+**Typical hypotheses:** the browser allows local address candidates; no privacy extension is active.
+
+### WEBRTC_PUBLIC_ADDRESS_DIFFERS
+
+**Fires when** a server-reflexive candidate address differs from the address that the HTTP test saw for the same family. `error`. It needs the IP test in the same run.
+
+**When it can be wrong:**
+- A browser can use another route than nw, for example a browser proxy or a browser VPN extension.
+- The STUN server can be reached over a different path than the HTTP provider.
+
+**Typical hypotheses:** the browser does not use the tunnel; the browser uses its own proxy or VPN.
+
+### WEBRTC_NOT_COMPLETED
+
+**Fires when** the browser did not send a result within 30 seconds. `info`.
+
+**When it can be wrong:**
+- The browser may not have opened, or it blocks WebRTC.
+- A browser extension can stop the page from running.
+- A network can block the STUN server, so the browser sends nothing useful.
+
+**Typical hypotheses:** no browser opened; WebRTC is disabled or blocked.
 
 ## Findings of nw reach
 

@@ -105,10 +105,11 @@ Use `error.code` in scripts, never `error.message`.
 
 ## Leak report
 
-`nw security leak --output json` prints a document of kind `leak`, defined in [leak.v1.json](/schema/leak.v1.json). It has `schema_version`, `kind` (`"leak"`), `run`, `egress`, `dns` (only when the DNS test ran), `providers` and `findings`.
+`nw security leak --output json` prints a document of kind `leak`, defined in [leak.v1.json](/schema/leak.v1.json). It has `schema_version`, `kind` (`"leak"`), `run`, `egress`, `dns` (only when the DNS test ran), `webrtc` (only when the WebRTC test ran), `providers` and `findings`.
 
 - `egress` has one entry for each IP family: `family`, `status` (`ok`, `not_routable` or `unreachable`), and, for `ok`, `ip`, `asn`, `org`, `country`, `interface` and `tunnel_likely`.
 - `dns` has `provider`, `status` (`observed`, `not_observed` or `unreachable`), `resolvers` (`ip`, `asn`, `org`, `country`) and `ecs` when the provider reports it.
+- `webrtc` has `status` (`completed` or `not_completed`), `stun`, `user_agent` and `candidates` (`type`, `ip`, `family`, `mdns`). A `.local` name has `mdns` set to `true` and no `family`.
 - `providers` lists each `host` that nw contacts and its `purpose`.
 - `findings` has the same fields as other reports, with `layer` set to `leak` and no measurement IDs. See [Findings](../findings/#findings-of-nw-security-leak).
 

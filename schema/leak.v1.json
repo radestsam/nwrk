@@ -246,6 +246,61 @@
           }
         }
       }
+    },
+    "webrtc": {
+      "type": "object",
+      "required": [
+        "status",
+        "stun",
+        "candidates"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "completed",
+            "not_completed"
+          ]
+        },
+        "stun": {
+          "type": "string"
+        },
+        "user_agent": {
+          "type": "string"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "type",
+              "ip",
+              "mdns"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "host",
+                  "srflx",
+                  "prflx",
+                  "relay"
+                ]
+              },
+              "ip": {
+                "type": "string"
+              },
+              "family": {
+                "enum": [
+                  "ipv4",
+                  "ipv6"
+                ]
+              },
+              "mdns": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

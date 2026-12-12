@@ -164,7 +164,7 @@ Checks built on the same measurements as `nw diagnose`, for one target. They tes
 |---|---|
 | `nw security inspect <target>` | DNSSEC status and CNAME chain, certificate expiry, whether TLS 1.0 and 1.1 are accepted, http-to-https upgrade, HSTS |
 | `nw security interference <target>` | Compares resolvers, listens for several DNS replies, compares handshakes by server name, compares http and https |
-| `nw security leak [ip\|dns]` | Shows the public address for IPv4 and IPv6 and the DNS resolvers that the network exposes. Contacts third-party services; see [Leak tests](../leak-tests/) |
+| `nw security leak [ip\|dns\|webrtc]` | Shows the public address for IPv4 and IPv6, the DNS resolvers and the WebRTC addresses that the network and browser expose. Contacts third-party services; see [Leak tests](../leak-tests/) |
 
 ```sh
 nw security inspect example.com

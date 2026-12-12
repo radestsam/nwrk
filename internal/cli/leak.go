@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -22,6 +21,7 @@ var leakSeams struct {
 	dns    map[string]leak.DNSProvider
 	lookup leak.Lookuper
 	routes leak.RouteLooker
+	webrtc leak.WebRTCRunner
 }
 
 func newSecurityLeakCmd(a *app) *cobra.Command {
@@ -29,35 +29,43 @@ func newSecurityLeakCmd(a *app) *cobra.Command {
 		expect      []string
 		dryRun      bool
 		dnsProvider string
+		stunName    string
+		noOpen      bool
 	)
 	cmd := &cobra.Command{
-		Use:   "leak [ip|dns]",
+		Use:   "leak [ip|dns|webrtc]",
 		Short: "Show the public address and DNS resolvers that the network exposes",
-		Long: "Show what the network exposes when a VPN or proxy is in use: the public IP address for IPv4 and IPv6, and the DNS resolvers that reach an authoritative server.\n" +
-			"With no argument, nw runs both tests. nw reports observations. A finding says a leak is suspected only when a tunnel is likely or you declare what you expect with --expect-egress.\n\n" +
+		Long: "Show what the network exposes when a VPN or proxy is in use: the public IP address for IPv4 and IPv6, and the DNS resolvers that reach an authoritative server. The webrtc test opens a page in your browser and shows the addresses that WebRTC exposes.\n" +
+			"With no argument, nw runs the ip and dns tests. The webrtc test runs only when you name it, because it opens your browser; it also runs the ip test, to compare the addresses. nw reports observations. A finding says a leak is suspected only when a tunnel is likely or you declare what you expect with --expect-egress.\n\n" +
 			"The tests contact third-party services and send your real address to them. nw prints the hosts on standard error before the first request, and --dry-run shows them without contacting anything. Results stay on this machine.\n\n" +
 			"Exit status: 0 when no warning or error finding was made, 1 when there is one, 2 when a test could not run (for example the provider is unreachable) or on a usage error, 130 when interrupted.",
 		Example:   "  nw security leak\n  nw security leak ip --expect-egress country:DE\n  nw security leak dns --dns-provider bashws\n  nw security leak --dry-run",
 		Args:      cobra.MaximumNArgs(1),
-		ValidArgs: []string{leak.TestIP, leak.TestDNS},
+		ValidArgs: []string{leak.TestIP, leak.TestDNS, leak.TestWebRTC},
 	}
 	cmd.Flags().StringArrayVar(&expect, "expect-egress", nil, "expected egress: ip:ADDRESS, asn:ASN or country:CC (repeatable; any match passes)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the plan and the hosts that nw would contact, and contact nothing")
 	cmd.Flags().StringVar(&dnsProvider, "dns-provider", leak.DNSIpleak, "DNS test service: ipleak or bashws")
+	cmd.Flags().StringVar(&stunName, "stun", "google", "STUN server for the webrtc test: google or cloudflare")
+	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the URL of the webrtc page and do not open the browser")
 	cmd.RunE = func(c *cobra.Command, args []string) error {
 		tests := []string{leak.TestIP, leak.TestDNS}
 		if len(args) == 1 {
 			switch args[0] {
 			case leak.TestIP, leak.TestDNS:
 				tests = []string{args[0]}
-			case "webrtc":
-				return exit.Usage(errors.New("the webrtc test is not available yet"))
+			case leak.TestWebRTC:
+				tests = []string{leak.TestIP, leak.TestWebRTC}
 			default:
-				return exit.Usage(fmt.Errorf("unknown test %q (use ip or dns)", args[0]))
+				return exit.Usage(fmt.Errorf("unknown test %q (use ip, dns or webrtc)", args[0]))
 			}
 		}
 		if !leak.ValidDNSProvider(dnsProvider) {
 			return exit.Usage(fmt.Errorf("invalid --dns-provider %q (use ipleak or bashws)", dnsProvider))
+		}
+		stun, ok := leak.LookupSTUN(stunName)
+		if !ok {
+			return exit.Usage(fmt.Errorf("invalid --stun %q (use google or cloudflare)", stunName))
 		}
 		exp, err := leak.ParseExpectations(expect)
 		if err != nil {
@@ -83,6 +91,12 @@ func newSecurityLeakCmd(a *app) *cobra.Command {
 		}
 		if p, ok := leakSeams.dns[dnsProvider]; ok {
 			o.DNS = p
+		}
+		o.WebRTC = leak.BrowserRunner{Server: stun, NoOpen: noOpen, ShowURL: func(u string) {
+			fmt.Fprintf(a.stderr, "Open this page in your browser within 30 seconds: %s\n", u)
+		}}
+		if leakSeams.webrtc != nil {
+			o.WebRTC = leakSeams.webrtc
 		}
 		if o.Lookup == nil {
 			o.Lookup = net.DefaultResolver

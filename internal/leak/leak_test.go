@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/radestsam/nwrk/internal/domain"
+	"github.com/radestsam/nwrk/internal/leak/webrtc"
 )
 
 func fixture(t *testing.T, name string) []byte {
@@ -199,7 +200,7 @@ func TestRules(t *testing.T) {
 		{"resolver expectation", nil, &DNS{Provider: "x", Status: "observed", Resolvers: []Resolver{{IP: "198.51.100.7", ASN: "AS2", Country: "IR"}}}, exp, RuleDNSExpectationMismatch},
 	}
 	for _, c := range cases {
-		if got := codes(Evaluate(c.egress, c.dns, c.exp)); got != c.want {
+		if got := codes(Evaluate(c.egress, c.dns, nil, c.exp)); got != c.want {
 			t.Errorf("%s: got %q want %q", c.name, got, c.want)
 		}
 	}
@@ -343,3 +344,53 @@ type fakeConn struct {
 
 func (c fakeConn) LocalAddr() net.Addr { return c.local }
 func (c fakeConn) Close() error        { return nil }
+
+type fakeRTC struct {
+	res webrtc.Result
+	err error
+}
+
+func (fakeRTC) STUN() string { return "stun.example:3478" }
+func (f fakeRTC) Run(context.Context) (webrtc.Result, error) {
+	return f.res, f.err
+}
+
+func TestWebRTCRules(t *testing.T) {
+	egress := []Egress{{Family: IPv4, Status: StatusOK, IP: "203.0.113.9"}}
+	cand := func(typ, ip, fam string, mdns bool) webrtc.Candidate {
+		return webrtc.Candidate{Type: typ, IP: ip, Family: fam, MDNS: mdns}
+	}
+	cases := []struct {
+		name string
+		rtc  *WebRTC
+		want string
+	}{
+		{"mdns hidden", &WebRTC{Status: WebRTCCompleted, Candidates: []webrtc.Candidate{cand("host", "a.local", "", true), cand("srflx", "203.0.113.9", "ipv4", false)}}, ""},
+		{"local exposed", &WebRTC{Status: WebRTCCompleted, Candidates: []webrtc.Candidate{cand("host", "192.168.1.5", "ipv4", false)}}, RuleWebRTCLocalExposed},
+		{"cgnat exposed", &WebRTC{Status: WebRTCCompleted, Candidates: []webrtc.Candidate{cand("host", "100.72.1.5", "ipv4", false)}}, RuleWebRTCLocalExposed},
+		{"public differs", &WebRTC{Status: WebRTCCompleted, Candidates: []webrtc.Candidate{cand("srflx", "198.51.100.4", "ipv4", false)}}, RuleWebRTCPublicDiffers},
+		{"no egress for family", &WebRTC{Status: WebRTCCompleted, Candidates: []webrtc.Candidate{cand("srflx", "2001:db8::4", "ipv6", false)}}, ""},
+		{"not completed", &WebRTC{Status: WebRTCNotCompleted}, RuleWebRTCNotCompleted},
+	}
+	for _, c := range cases {
+		if got := codes(Evaluate(egress, nil, c.rtc, nil)); got != c.want {
+			t.Errorf("%s: got %q want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestRunWebRTC(t *testing.T) {
+	rep, err := Run(context.Background(), Options{
+		Tests:  []string{TestIP, TestWebRTC},
+		IP:     fakeIP{info: map[Family]IPInfo{IPv4: {IP: "203.0.113.9"}}, errs: map[Family]error{IPv6: ErrNotRoutable}},
+		WebRTC: fakeRTC{res: webrtc.Result{UserAgent: "UA", Candidates: []webrtc.Candidate{{Type: "srflx", IP: "198.51.100.4", Family: "ipv4"}}}},
+		Lookup: &fakeLookup{}, Routes: fakeRoutes{},
+	})
+	if err != nil || rep.WebRTC == nil || rep.WebRTC.Status != WebRTCCompleted || codes(rep.Findings) != RuleWebRTCPublicDiffers {
+		t.Fatalf("%v %+v %+v", err, rep.WebRTC, rep.Findings)
+	}
+	rep, err = Run(context.Background(), Options{Tests: []string{TestWebRTC}, WebRTC: fakeRTC{err: webrtc.ErrNotCompleted}, Lookup: &fakeLookup{}})
+	if err != nil || rep.WebRTC.Status != WebRTCNotCompleted || codes(rep.Findings) != RuleWebRTCNotCompleted || rep.Actionable() {
+		t.Fatalf("%v %+v", err, rep.WebRTC)
+	}
+}

@@ -35,6 +35,21 @@ func Leak(r *output.Renderer, rep *leak.Report, quiet bool) {
 				fmt.Fprintf(w, "DNS    %s %s\n", r.Red("unreachable"), d.Error)
 			}
 		}
+		if x := rep.WebRTC; x != nil {
+			fmt.Fprintln(w)
+			if x.Status != leak.WebRTCCompleted {
+				fmt.Fprintf(w, "WebRTC  the browser did not answer\n")
+			} else {
+				fmt.Fprintf(w, "WebRTC  %d candidate(s), STUN %s\n", len(x.Candidates), x.STUN)
+				for _, c := range x.Candidates {
+					ip := c.IP
+					if c.MDNS {
+						ip += " (hidden by the browser)"
+					}
+					fmt.Fprintf(w, "        %-6s %s\n", c.Type, ip)
+				}
+			}
+		}
 		fmt.Fprintln(w)
 	}
 	for _, f := range rep.Findings {

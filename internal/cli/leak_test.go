@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"strings"
 	"testing"
 
 	"github.com/radestsam/nwrk/internal/leak"
+	"github.com/radestsam/nwrk/internal/leak/webrtc"
 	"github.com/radestsam/nwrk/schema"
 )
 
@@ -78,7 +80,7 @@ func TestLeakUnreachableExitsTwo(t *testing.T) {
 }
 
 func TestLeakUsageErrors(t *testing.T) {
-	for _, args := range [][]string{{"webrtc"}, {"bogus"}, {"--expect-egress", "x"}, {"--dns-provider", "x"}} {
+	for _, args := range [][]string{{"bogus"}, {"--expect-egress", "x"}, {"--dns-provider", "x"}} {
 		if code, _, _ := runLeak(t, leakIP{}, args...); code != 2 {
 			t.Errorf("%v: code %d", args, code)
 		}
@@ -96,5 +98,48 @@ func TestLeakDryRunContactsNothing(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(out), &doc); err != nil || !doc.DryRun || len(doc.Providers) != 3 {
 		t.Fatalf("%v %s", err, out)
+	}
+}
+
+type leakRTC struct{ err error }
+
+func (leakRTC) STUN() string { return "stun.example:3478" }
+func (r leakRTC) Run(context.Context) (webrtc.Result, error) {
+	if r.err != nil {
+		return webrtc.Result{}, r.err
+	}
+	return webrtc.Result{UserAgent: "UA", Candidates: []webrtc.Candidate{
+		{Type: "host", IP: "192.168.1.5", Family: "ipv4"},
+		{Type: "srflx", IP: "203.0.113.9", Family: "ipv4"},
+	}}, nil
+}
+
+func TestLeakWebRTC(t *testing.T) {
+	leakSeams.webrtc = leakRTC{}
+	t.Cleanup(func() { leakSeams.webrtc = nil })
+	code, out, _ := runLeak(t, leakIP{}, "webrtc", "-o", "json")
+	if code != 1 {
+		t.Fatalf("code %d: %s", code, out)
+	}
+	if err := schema.ValidateLeak([]byte(out)); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "WEBRTC_LOCAL_ADDRESS_EXPOSED") {
+		t.Errorf("no local address finding: %s", out)
+	}
+	leakSeams.webrtc = leakRTC{err: webrtc.ErrNotCompleted}
+	if code, out, _ := runLeak(t, leakIP{}, "webrtc"); code != 0 || !strings.Contains(out, "WEBRTC_NOT_COMPLETED") {
+		t.Fatalf("code %d: %s", code, out)
+	}
+	if code, _, _ := runLeak(t, leakIP{}, "webrtc", "--stun", "bogus"); code != 2 {
+		t.Errorf("bad --stun: code %d", code)
+	}
+}
+
+func TestLeakDefaultSkipsWebRTC(t *testing.T) {
+	leakSeams.webrtc = leakRTC{err: errors.New("must not run")}
+	t.Cleanup(func() { leakSeams.webrtc = nil })
+	if code, out, _ := runLeak(t, leakIP{}, "-o", "json"); code != 0 || strings.Contains(out, `"webrtc"`) {
+		t.Fatalf("code %d: %s", code, out)
 	}
 }

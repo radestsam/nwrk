@@ -2,6 +2,7 @@ package leak
 
 import (
 	"fmt"
+	"net/netip"
 	"sort"
 	"strings"
 
@@ -16,6 +17,9 @@ const (
 	RuleDNSResolverASNDiffers     = "DNS_RESOLVER_ASN_DIFFERS"
 	RuleDNSExpectationMismatch    = "DNS_RESOLVER_EXPECTATION_MISMATCH"
 	RuleDNSNotObserved            = "DNS_RESOLVER_NOT_OBSERVED"
+	RuleWebRTCLocalExposed        = "WEBRTC_LOCAL_ADDRESS_EXPOSED"
+	RuleWebRTCPublicDiffers       = "WEBRTC_PUBLIC_ADDRESS_DIFFERS"
+	RuleWebRTCNotCompleted        = "WEBRTC_NOT_COMPLETED"
 )
 
 // RuleIDs lists every rule of this package, for documentation checks.
@@ -26,6 +30,9 @@ var RuleIDs = []string{
 	RuleDNSResolverASNDiffers,
 	RuleDNSExpectationMismatch,
 	RuleDNSNotObserved,
+	RuleWebRTCLocalExposed,
+	RuleWebRTCPublicDiffers,
+	RuleWebRTCNotCompleted,
 }
 
 // RuleVersion is the version of all leak rules.
@@ -51,7 +58,7 @@ func KnownPublicResolver(asn string) bool {
 
 // Evaluate applies the rules to the results and returns findings with
 // stable IDs.
-func Evaluate(egress []Egress, dns *DNS, exp []Expectation) []domain.Finding {
+func Evaluate(egress []Egress, dns *DNS, rtc *WebRTC, exp []Expectation) []domain.Finding {
 	var out []domain.Finding
 	add := func(code string, sev domain.Severity, summary string, caveats ...string) {
 		out = append(out, domain.Finding{
@@ -152,6 +159,9 @@ func Evaluate(egress []Egress, dns *DNS, exp []Expectation) []domain.Finding {
 			}
 		}
 	}
+	if rtc != nil {
+		evaluateWebRTC(rtc, egress, add)
+	}
 	return out
 }
 
@@ -176,4 +186,57 @@ func orDash(s string) string {
 		return "unknown"
 	}
 	return s
+}
+
+// isLocalAddress reports whether ip is a private, link-local or shared
+// (carrier-grade NAT) address: an address of a local network.
+func isLocalAddress(ip string) bool {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return false
+	}
+	return a.IsPrivate() || a.IsLinkLocalUnicast() || cgnat.Contains(a)
+}
+
+var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
+func evaluateWebRTC(rtc *WebRTC, egress []Egress, add func(code string, sev domain.Severity, summary string, caveats ...string)) {
+	if rtc.Status != WebRTCCompleted {
+		add(RuleWebRTCNotCompleted, domain.SeverityInfo,
+			"The browser did not answer in time, so nw has no WebRTC result.",
+			"The browser may not have opened, or it blocks WebRTC.",
+			"A browser extension can stop the page from running.")
+		return
+	}
+	var local []string
+	for _, c := range rtc.Candidates {
+		if c.Type == "host" && !c.MDNS && isLocalAddress(c.IP) {
+			local = append(local, c.IP)
+		}
+	}
+	if len(local) > 0 {
+		add(RuleWebRTCLocalExposed, domain.SeverityWarning,
+			fmt.Sprintf("The browser exposes local addresses through WebRTC: %s.", strings.Join(local, ", ")),
+			"Any web page can read these addresses. A VPN does not hide them. This can matter when your local network is sensitive.",
+			"Some browsers hide local addresses behind a .local name by default. Those are not reported here.")
+	}
+	for _, c := range rtc.Candidates {
+		if c.Type != "srflx" || c.Family == "" {
+			continue
+		}
+		for _, e := range egress {
+			if string(e.Family) == c.Family && e.Status == StatusOK && e.IP != "" && !sameIP(e.IP, c.IP) {
+				add(RuleWebRTCPublicDiffers, domain.SeverityError,
+					fmt.Sprintf("WebRTC shows the %s address %s, and the HTTP test shows %s.", fam(e.Family), c.IP, e.IP),
+					"A browser can use another route than nw, for example a browser proxy or a browser VPN extension.",
+					"The STUN server can be reached over a different path than the HTTP provider.")
+			}
+		}
+	}
+}
+
+func sameIP(a, b string) bool {
+	x, err1 := netip.ParseAddr(a)
+	y, err2 := netip.ParseAddr(b)
+	return err1 == nil && err2 == nil && x == y
 }

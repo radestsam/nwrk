@@ -33,6 +33,7 @@ Or download an archive from the [releases page](https://github.com/radestsam/nwr
 ```sh
 nw security interference example.com --resolver tls://9.9.9.9
 nw security leak
+nw security leak webrtc
 nw path ping example.com
 nw doctor --region ir
 nw reach

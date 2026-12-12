@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/radestsam/nwrk/internal/domain"
+	"github.com/radestsam/nwrk/internal/leak/webrtc"
 )
 
 // Family names an IP address family in a report.
@@ -104,6 +105,46 @@ type STUNServer struct {
 	Addr string
 }
 
+// STUNServers lists the servers that --stun accepts. Google is the default
+// because Cloudflare can be blocked in Iran.
+var STUNServers = []STUNServer{
+	{Name: "google", Addr: "stun.l.google.com:19302"},
+	{Name: "cloudflare", Addr: "stun.cloudflare.com:3478"},
+}
+
+// LookupSTUN finds a STUN server by name.
+func LookupSTUN(name string) (STUNServer, bool) {
+	for _, s := range STUNServers {
+		if s.Name == name {
+			return s, true
+		}
+	}
+	return STUNServer{}, false
+}
+
+// WebRTCRunner makes the browser gather WebRTC candidates.
+type WebRTCRunner interface {
+	// STUN is the host:port that the browser contacts.
+	STUN() string
+	// Run waits for the browser. It returns webrtc.ErrNotCompleted when the
+	// browser does not answer in time.
+	Run(ctx context.Context) (webrtc.Result, error)
+}
+
+// WebRTC statuses.
+const (
+	WebRTCCompleted    = "completed"
+	WebRTCNotCompleted = "not_completed"
+)
+
+// WebRTC is the result of the WebRTC test.
+type WebRTC struct {
+	Status     string             `json:"status"`
+	STUN       string             `json:"stun"`
+	UserAgent  string             `json:"user_agent,omitempty"`
+	Candidates []webrtc.Candidate `json:"candidates"`
+}
+
 // Provider modes of the leak.provider setting.
 const (
 	ProviderPublic = "public"
@@ -155,6 +196,7 @@ type Report struct {
 	Run           RunInfo          `json:"run"`
 	Egress        []Egress         `json:"egress"`
 	DNS           *DNS             `json:"dns,omitempty"`
+	WebRTC        *WebRTC          `json:"webrtc,omitempty"`
 	Providers     []ProviderUse    `json:"providers"`
 	Findings      []domain.Finding `json:"findings"`
 }
@@ -186,6 +228,8 @@ func (r *Report) Actionable() bool {
 const (
 	TestIP  = "ip"
 	TestDNS = "dns"
+	// TestWebRTC needs the IP test in the same run, to compare addresses.
+	TestWebRTC = "webrtc"
 )
 
 // Options configure a run.
@@ -195,6 +239,8 @@ type Options struct {
 	// IP and DNS are the providers. Both are required for their tests.
 	IP  IPProvider
 	DNS DNSProvider
+	// WebRTC runs the browser test.
+	WebRTC WebRTCRunner
 	// Lookup is the OS resolver. Default: net.DefaultResolver.
 	Lookup Lookuper
 	// Routes finds the outgoing interface. Default: the OS route lookup.
@@ -240,6 +286,10 @@ func Plan(o Options) []ProviderUse {
 				add(h, "details of the resolvers that were seen")
 			}
 		}
+	}
+	if o.has(TestWebRTC) && o.WebRTC != nil {
+		add(o.WebRTC.STUN(), "WebRTC STUN server (your browser contacts it)")
+		add("127.0.0.1", "local page for the browser, never leaves this machine")
 	}
 	return out
 }
