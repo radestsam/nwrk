@@ -151,7 +151,7 @@ func runDNS(ctx context.Context, o Options) (*DNS, error) {
 				r.ASN, r.Org, r.Country = more.ASN, more.Org, more.Country
 			}
 		}
-		d.Resolvers = append(d.Resolvers, Resolver{IP: r.IP, ASN: r.ASN, Org: r.Org, Country: r.Country})
+		d.Resolvers = append(d.Resolvers, Resolver(r))
 	}
 	return d, nil
 }

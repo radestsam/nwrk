@@ -56,7 +56,7 @@ func TestIfconfigLookup(t *testing.T) {
 
 func TestIfconfigErrors(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "no", 503)
+		http.Error(w, "no", http.StatusServiceUnavailable)
 	}))
 	defer srv.Close()
 	p := &Ifconfig{BaseURL: srv.URL, Client: srv.Client()}
