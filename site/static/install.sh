@@ -120,6 +120,8 @@ case ":$PATH:" in
     say "$dir is not on your PATH, so the shell cannot find nw yet."
     say "Until then it can say \"Command 'nw' not found\" and suggest an unrelated package."
     say "To fix this, run the command below, then open a new terminal:"
+    # The tilde is text for the user to read, so it must not expand.
+    # shellcheck disable=SC2088
     case "${SHELL:-}" in
       */zsh) rc='~/.zshrc' ;;
       *) rc='~/.bashrc' ;;
