@@ -6,19 +6,39 @@ Every release has a hand-written entry. The release workflow publishes the match
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
+Leak tests. `nw security leak` shows what your network exposes when you use a VPN or proxy.
+
+### Added
+
+- `nw security leak [ip|dns|webrtc]`. The `ip` test shows your public address for IPv4 and IPv6, with the network and country, and the interface that carries the traffic. The `dns` test shows which DNS servers reach an authoritative server. The `webrtc` test opens a local page in your browser and reports the addresses that WebRTC exposes. With no argument, nw runs `ip` and `dns`.
+- Findings for a likely tunnel, a difference between two results, or an address outside `--expect-egress`. Each finding lists when it can be wrong. See `docs/leak-tests.md` and `docs/findings.md`.
+- `--expect-egress` (`ip:`, `asn:` or `country:`, any match passes; it checks the egress address only), `--dns-provider ipleak|bashws`, `--stun google|cloudflare`, `--no-open` and `--dry-run`.
+- The config key `leak.provider` and the variable `NW_LEAK_PROVIDER`.
+- The JSON schema `schema/leak.v1.json` for the leak report.
+- Docker make targets `docker-test`, `docker-lint` and `docker-build`.
+
 ### Changed
 
-- `nw security leak` text output uses plain words, puts the answer first and shows a neutral result in yellow. Rule codes are shown only in `--quiet` output and in the JSON report.
+- The leak tests contact third-party services (`ifconfig.co`, `ipleak.net` or `bash.ws`, and a STUN server). nw prints the hosts on standard error before the first request, and `--dry-run` contacts nothing. Results stay on this machine.
+- `nw security leak` text output uses plain words and puts the answer first. Rule codes are shown only in `--quiet` output and in the JSON report.
+- `install.sh` and the install guide explain how to add the install directory to `PATH`.
+- Go 1.26.12 and `golang.org/x/net` 0.64.0 fix known vulnerabilities.
 
 ### Fixed
 
 - A failed provider name lookup is reported as unreachable, not as "not routable".
 - `EGRESS_OUTSIDE_TUNNEL` does not run when the interface of one address type is unknown.
-- A test that gave no result is named in the result line of `nw security leak`.
-- Empty resolver addresses from DNS providers are ignored.
-- Windows tunnel detection matches interface names. It no longer depends on an adapter description that was never read.
-- `nw security leak` reads the `leak.provider` setting.
-- `nw security leak` checks `--stun` and `--dns-provider` only for the tests that run.
+- A test that could not run is named in the result line of `nw security leak`.
+- Windows tunnel detection matches whole words in interface names and ignores IPv6 transition adapters.
+- A repeated WebRTC address gives one finding.
+- A Windows race in the raw test server.
+
+### Known limits
+
+- The DNS test uses the Go resolver. On macOS and Linux it reads `/etc/resolv.conf`, so it can differ from the resolver your apps use, for example with a VPN client that sets DNS through the system configuration. Then the result is "no resolver seen".
+- The WebRTC page has not been tested in every browser.
 
 ## [0.7.0-rc.1] - 2026-12-12
 
