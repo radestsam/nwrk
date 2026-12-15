@@ -18,7 +18,7 @@ func newSecurityCmd(a *app) *cobra.Command {
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return c.Help() },
 	}
-	cmd.AddCommand(newSecurityInspectCmd(a), newSecurityInterferenceCmd(a))
+	cmd.AddCommand(newSecurityInspectCmd(a), newSecurityInterferenceCmd(a), newSecurityLeakCmd(a))
 	return cmd
 }
 
