@@ -103,6 +103,18 @@ Use `error.code` in scripts, never `error.message`.
 
 **summary for `nw doctor`** also has `scopes`, a list of `{scope, status}` (`local` is `ok` or `problem`; the others are `reachable`, `partial`, `unreachable` or `not_checked`), and `verdict`: `healthy`, `local`, `domestic`, `international`, `upstream` or `partial`. See [Regions and presets](../regions/).
 
+## Leak report
+
+`nw security leak --output json` prints a document of kind `leak`, defined in [leak.v1.json](/schema/leak.v1.json). It has `schema_version`, `kind` (`"leak"`), `run`, `egress`, `dns` (only when the DNS test ran), `webrtc` (only when the WebRTC test ran), `providers` and `findings`.
+
+- `egress` has one entry for each IP family: `family`, `status` (`ok`, `not_routable` or `unreachable`), and, for `ok`, `ip`, `asn`, `org`, `country`, `interface` and `tunnel_likely`.
+- `dns` has `provider`, `status` (`observed`, `not_observed` or `unreachable`), `resolvers` (`ip`, `asn`, `org`, `country`) and `ecs` when the provider reports it.
+- `webrtc` has `status` (`completed` or `not_completed`), `stun`, `user_agent` and `candidates` (`type`, `ip`, `family`, `mdns`). A `.local` name has `mdns` set to `true` and no `family`.
+- `providers` lists each `host` that nw contacts and its `purpose`.
+- `findings` has the same fields as other reports, with `layer` set to `leak` and no measurement IDs. See [Findings](../findings/#findings-of-nw-security-leak).
+
+`--dry-run` prints `{"schema_version", "kind": "leak_plan", "dry_run": true, "tests", "providers"}` and contacts nothing.
+
 ## Other documents
 
 `nw network`, `nw config path`, `nw config show` and `nw path ping`, `trace` and `mtu` print their own small JSON documents with `--output json`. Each has a `schema_version` and follows the same compatibility promise; their fields are the ones shown in the human output.

@@ -164,11 +164,13 @@ Checks built on the same measurements as `nw diagnose`, for one target. They tes
 |---|---|
 | `nw security inspect <target>` | DNSSEC status and CNAME chain, certificate expiry, whether TLS 1.0 and 1.1 are accepted, http-to-https upgrade, HSTS |
 | `nw security interference <target>` | Compares resolvers, listens for several DNS replies, compares handshakes by server name, compares http and https |
+| `nw security leak [ip\|dns\|webrtc]` | Shows the public address for IPv4 and IPv6, the DNS resolvers and the WebRTC addresses that the network and browser expose. Contacts third-party services; see [Leak tests](../leak-tests/) |
 
 ```sh
 nw security inspect example.com
 nw security interference example.com --resolver tls://9.9.9.9 --resolver 1.1.1.1
 nw security interference example.com --control www.example.net
+nw security leak --expect-egress country:DE
 ```
 
 The target is a host name, `host:port` or a URL, as for `nw diagnose`. `--resolver` works as for `nw test`; for interference, add resolvers you trust, ideally encrypted ones, or the report says which comparisons it could not make. `--control` sets the neutral server name for the server-name comparison (default `www.example.org`). Exit status as for `nw diagnose`.

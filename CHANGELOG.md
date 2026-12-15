@@ -6,6 +6,36 @@ Every release has a hand-written entry. The release workflow publishes the match
 
 ## [Unreleased]
 
+### Changed
+
+- `nw security leak` text output uses plain words, puts the answer first and shows a neutral result in yellow. Rule codes are shown only in `--quiet` output and in the JSON report.
+
+### Fixed
+
+- A failed provider name lookup is reported as unreachable, not as "not routable".
+- `EGRESS_OUTSIDE_TUNNEL` does not run when the interface of one address type is unknown.
+- A test that gave no result is named in the result line of `nw security leak`.
+- Empty resolver addresses from DNS providers are ignored.
+- Windows tunnel detection matches interface names. It no longer depends on an adapter description that was never read.
+- `nw security leak` reads the `leak.provider` setting.
+- `nw security leak` checks `--stun` and `--dns-provider` only for the tests that run.
+
+## [0.7.0-rc.1] - 2026-12-12
+
+Pre-release. Leak tests, ready to try. The WebRTC page has not been tested in every browser yet.
+
+### Added
+
+- `nw security leak [ip|dns]`, which shows the public address for IPv4 and IPv6 and the DNS resolvers that the network exposes, and gives a warning or error finding for a likely tunnel, a difference between two results, or an address outside `--expect-egress`. `--expect-egress` checks the egress address only. It contacts `ifconfig.co` and `ipleak.net` (or `bash.ws`), prints the hosts on standard error first, and keeps results on this machine. `--dry-run` contacts nothing.
+- `nw security leak webrtc`, which opens a local page in your browser and reports the WebRTC candidates it exposes, with `--stun` and `--no-open`.
+- The config key `leak.provider` and the variable `NW_LEAK_PROVIDER`.
+- The JSON schema `schema/leak.v1.json` for the leak report.
+- Docker make targets `docker-test`, `docker-lint` and `docker-build`.
+
+### Changed
+
+- `install.sh` and the install guide explain how to add the install directory to `PATH`.
+
 ## [0.6.0] - 2026-11-24
 
 The project moved to a new GitHub account. The repository is now `github.com/radestsam/nwrk`.

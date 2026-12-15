@@ -4,7 +4,7 @@
 
 Website: https://nwrk.ir
 
-> **Status: early development.** `nw doctor`, `nw diagnose`, `nw security inspect|interference`, `nw path ping|trace|mtu`, `nw reach`, the four measurements (`nw test dns|tcp|tls|http`), `nw network`, `nw config` and `nw community` work today. History and reports arrive in the next releases; see the [roadmap](docs/ROADMAP.md).
+> **Status: early development.** `nw doctor`, `nw diagnose`, `nw security inspect|interference|leak`, `nw path ping|trace|mtu`, `nw reach`, the four measurements (`nw test dns|tcp|tls|http`), `nw network`, `nw config` and `nw community` work today. History and reports arrive in the next releases; see the [roadmap](docs/ROADMAP.md).
 
 ## Install
 
@@ -32,6 +32,8 @@ Or download an archive from the [releases page](https://github.com/radestsam/nwr
 
 ```sh
 nw security interference example.com --resolver tls://9.9.9.9
+nw security leak
+nw security leak webrtc
 nw path ping example.com
 nw doctor --region ir
 nw reach
@@ -45,7 +47,7 @@ nw version
 nw completion zsh
 ```
 
-`nw doctor` checks this machine and a region's reference targets and says whether the problem is local, domestic or international ([regions](docs/regions.md), [privacy](docs/privacy.md), [platform support](docs/platform-support.md)). [`nw security interference`](docs/interference.md) compares resolvers, listens for several DNS replies, compares handshakes by server name and http with https, and says what else could explain each difference. `nw diagnose` measures DNS, TCP, TLS and HTTP in order, skips what cannot run with the reason, and explains the evidence: findings say what was observed, hypotheses say what might explain it and what was not checked. See [diagnosing a destination](docs/diagnostics.md), [findings](docs/findings.md), [measurements](docs/measurements.md) and the [JSON report schema](docs/report-schema.md).
+`nw doctor` checks this machine and a region's reference targets and says whether the problem is local, domestic or international ([regions](docs/regions.md), [privacy](docs/privacy.md), [platform support](docs/platform-support.md)). [`nw security interference`](docs/interference.md) compares resolvers, listens for several DNS replies, compares handshakes by server name and http with https, and says what else could explain each difference. [`nw security leak`](docs/leak-tests.md) shows the public address for IPv4 and IPv6, the DNS resolvers and (with `webrtc`) the addresses your browser exposes, so you can check a VPN or proxy; it contacts third-party services and says which first, and `--dry-run` contacts nothing. `nw diagnose` measures DNS, TCP, TLS and HTTP in order, skips what cannot run with the reason, and explains the evidence: findings say what was observed, hypotheses say what might explain it and what was not checked. See [diagnosing a destination](docs/diagnostics.md), [leak tests](docs/leak-tests.md), [findings](docs/findings.md), [measurements](docs/measurements.md) and the [JSON report schema](docs/report-schema.md).
 
 ## Share Results With NWRK Status
 
