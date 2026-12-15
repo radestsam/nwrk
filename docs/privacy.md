@@ -16,6 +16,7 @@ nw sends network traffic only for the command you run, and only to what that com
 | `nw doctor` | The reference targets and resolvers of the region preset, listed in [Regions](../regions/), plus the resolvers you choose. Nothing else. |
 | `nw reach` | The endpoints of the preset you choose (the built-in `dev` preset is listed in [Developer reachability](../reach/)) or the URLs you list, and your system resolver. Each endpoint is requested once per IP family, and once more over HTTP/3 (UDP) for https URLs unless you pass `--no-http3`. |
 | `nw security inspect`, `nw security interference`, `nw diagnose --profile deep` | The target you name, with a few extra handshakes, DNS queries and one http request to it, and the resolvers involved. The interference comparison also connects to the target's addresses as returned by each resolver, and to the address of the control server name (the control name is sent only as the server name inside a handshake with the target's own address). |
+| `nw security leak` | Third-party services: `ifconfig.co` (your public address over IPv4 and IPv6, and details of the resolvers), and `ipleak.net` or `bash.ws` (with `--dns-provider bashws`) for DNS resolver detection. They see your real address and your resolvers. nw prints the hosts on standard error before the first request. `--dry-run` contacts nothing. The `webrtc` test also opens a local page in your browser, and your browser contacts a STUN server (`stun.l.google.com` or, with `--stun cloudflare`, `stun.cloudflare.com`). See [Leak tests](../leak-tests/). |
 | `nw path ping`, `trace`, `mtu` | The one host you name: ICMP echo requests, or TCP connections to the port you choose, some with a low TTL so that routers on the way may answer. |
 | `nw community contribute` | The services in the measurement profile (see [Community Measurements](../community/)), only after you agree. An upload also contacts the NWRK Status server, only after a second agreement. `--dry-run` never contacts the server. |
 | `nw network`, `nw config`, `nw version`, `nw community info`, `nw completion` | Nothing. They read local information only. |
@@ -40,11 +41,15 @@ Each measurement lists what it deliberately did not collect in its `redacted` fi
 
 ## The config file
 
-The config file holds the settings `region`, `resolvers`, `timeout` and `color`. Do not put credentials in it; nw has no use for them.
+The config file holds the settings `region`, `resolvers`, `timeout`, `color` and `leak.provider`. Do not put credentials in it; nw has no use for them.
 
 ## Third parties you choose to contact
 
 Resolvers and targets are other people's servers. A resolver you query sees the names you ask for, and a target sees your address. The reference sets in `nw doctor` are public resolvers and large services; if you do not want them contacted, do not run `nw doctor`, or pick `--resolver` values you trust.
+
+## Leak tests
+
+`nw security leak` sends your real public address to the services listed above. The WebRTC test adds a STUN server that sees your public address: [Google](https://policies.google.com/privacy) or [Cloudflare](https://www.cloudflare.com/privacypolicy/). Read their privacy policies: [ifconfig.co](https://ifconfig.co), [ipleak.net](https://ipleak.net/privacy) and [bash.ws](https://bash.ws). Their retention is outside the control of nw. The results stay on this machine: nw does not save them, upload them or add them to a community contribution. Use `--dry-run` to see the hosts first.
 
 ## Community contributions
 

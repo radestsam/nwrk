@@ -11,6 +11,7 @@ import (
 
 	"github.com/radestsam/nwrk/internal/config"
 	"github.com/radestsam/nwrk/internal/endpoints"
+	"github.com/radestsam/nwrk/internal/leak"
 	"github.com/radestsam/nwrk/internal/regions"
 	"github.com/radestsam/nwrk/internal/target"
 )
@@ -29,12 +30,16 @@ const (
 	EnvRegion  = "NW_REGION"
 	EnvTimeout = "NW_TIMEOUT"
 	EnvColor   = "NW_COLOR"
+	// EnvLeakProvider selects the services of nw security leak.
+	EnvLeakProvider = "NW_LEAK_PROVIDER"
 )
 
 // Defaults.
 const (
 	DefaultTimeout = 10 * time.Second
 	DefaultColor   = "auto"
+	// DefaultLeakProvider means third-party services.
+	DefaultLeakProvider = "public"
 )
 
 // Effective holds the resolved settings.
@@ -48,6 +53,9 @@ type Effective struct {
 	TimeoutSource string
 	Color         string
 	ColorSource   string
+
+	LeakProvider       string
+	LeakProviderSource string
 
 	cfg    config.File
 	getenv func(string) string
@@ -88,6 +96,12 @@ func Load(getenv func(string) string, path string, fl Flags) (*Effective, error)
 	case "auto", "always", "never":
 	default:
 		return nil, fmt.Errorf("invalid color %q from %s (want auto, always or never)", e.Color, e.ColorSource)
+	}
+	if e.LeakProvider, e.LeakProviderSource, err = pick(nil, getenv(EnvLeakProvider), EnvLeakProvider, cfg.Leak.Provider, DefaultLeakProvider); err != nil {
+		return nil, err
+	}
+	if !leak.ValidProvider(e.LeakProvider) {
+		return nil, fmt.Errorf("invalid leak provider %q from %s (want public)", e.LeakProvider, e.LeakProviderSource)
 	}
 	return e, nil
 }

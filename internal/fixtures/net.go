@@ -1,9 +1,11 @@
 package fixtures
 
 import (
+	"io"
 	"net"
 	"sync"
 	"testing"
+	"time"
 )
 
 // ClosedPort returns a loopback address where nothing listens, so
@@ -71,6 +73,10 @@ func RawServer(t testing.TB, payload []byte) string {
 				return
 			}
 			_, _ = c.Write(payload)
+			// Read what the client sent before closing. On Windows, closing
+			// with unread data resets the connection and drops the payload.
+			_ = c.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+			_, _ = io.Copy(io.Discard, c)
 			c.Close()
 		}
 	}()

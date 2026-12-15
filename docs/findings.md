@@ -301,6 +301,110 @@ These come from `nw doctor` (see [Regions and presets](../regions/)). Findings t
 **When it can be wrong:**
 - A proxy setting does not mean the proxy is in use for any given program, and nw measures the direct path without it.
 
+## Findings of nw security leak
+
+Layer `leak`. The rules compare the results of the public address test, the DNS test and the browser WebRTC test. A warning or error finding can come from a likely VPN interface, a difference between two results, an address outside `--expect-egress`, or a test that gave no result. All rules are version 1.
+
+In the normal text output, a finding shows as `Problem`, `Warning` or `Note`, followed by the rule text and a line `This can be wrong when:` with the caveats below. The rule code is shown in `--quiet` output and in the JSON report. Each section below gives the rule text, the severity and the caveats.
+
+### EGRESS_FAMILY_MISMATCH
+
+**Fires when** the IPv4 and the IPv6 public address have a different network or country. `warning`.
+
+**Rule text:** `Your IPv4 address and IPv6 address leave the internet through different networks: <network> (<country>) and <network> (<country>).`
+
+**When it can be wrong:**
+- Some networks use different providers for IPv4 and IPv6 on purpose.
+- A VPN can have a different exit for each address type.
+
+**Typical hypotheses:** one address type leaves the VPN tunnel; the VPN has separate exits for each address type.
+
+### EGRESS_OUTSIDE_TUNNEL
+
+**Fires when** the network interface of one address type looks like a VPN tunnel and the interface of the other address type does not. `warning`.
+
+**Rule text:** `Your <IPv4 or IPv6> address goes through <interface> (likely your VPN), but your <IPv4 or IPv6> address goes through <interface>.`
+
+**When it can be wrong:**
+- Interface names only suggest a VPN. A name like utun or tun can be something else.
+- Some VPN apps leave one address type outside the tunnel on purpose.
+
+**Typical hypotheses:** the VPN does not send IPv6 (or IPv4) through the tunnel; a split tunnel rule.
+
+### EGRESS_EXPECTATION_MISMATCH
+
+**Fires when** `--expect-egress` is set and the observed IP, ASN or country of the public address test matches none of the values. `error`. DNS servers are not compared with `--expect-egress`, because a DNS server usually belongs to another network.
+
+**Rule text:** `Your <IPv4 or IPv6> address <ip> (<ASN>, <country>) is not the address you expected with --expect-egress.`
+
+**When it can be wrong:**
+- The provider's database can be out of date for an address range.
+
+**Typical hypotheses:** the traffic does not leave through the expected exit; the VPN is off or reconnected to another exit.
+
+### DNS_RESOLVER_ASN_DIFFERS
+
+**Fires when** a DNS server belongs to a different network than the public address, and the operator is not a known public resolver operator (Google, Cloudflare, Quad9, OpenDNS, AdGuard). `warning`.
+
+**Rule text:** `Your DNS lookups use <ip> (<ASN> <operator>), a different network from your public address (<ASN>).`
+
+**When it can be wrong:**
+- This is normal when your VPN does not send DNS through the tunnel.
+- A VPN can use another operator's DNS server on purpose.
+
+**Typical hypotheses:** DNS queries leave the VPN tunnel; the VPN uses its own DNS server at another operator.
+
+### DNS_RESOLVER_NOT_OBSERVED
+
+**Fires when** the DNS test provider saw no DNS server. `info`. This is not a result: nw cannot tell whether DNS leaks.
+
+**Rule text:** `<provider> saw no DNS server. nw cannot tell whether DNS leaks.`
+
+**When it can be wrong:**
+- A VPN with fake-IP DNS answers locally, so the lookup never leaves this computer.
+- A cached answer does not leave this computer either.
+- The network can block the test names.
+- nw looks up the test names with its own Go resolver. On macOS and Linux it reads `/etc/resolv.conf`, which can differ from the resolver that your apps use.
+
+**Typical hypotheses:** fake-IP DNS in a VPN app; a cached answer; the network blocks the test names.
+
+### WEBRTC_LOCAL_ADDRESS_EXPOSED
+
+**Fires when** the browser reports a direct (host) address that is private, link-local or shared (carrier-grade NAT), and that is not hidden behind a `.local` name. `warning`.
+
+**Rule text:** `Your browser shares your local network address through WebRTC: <address>.`
+
+**When it can be wrong:**
+- Any web page can read this address, and a VPN does not hide it.
+- Some browsers hide it with a .local name by default. nw does not report those.
+
+**Typical hypotheses:** the browser allows local address candidates; no privacy extension is active.
+
+### WEBRTC_PUBLIC_ADDRESS_DIFFERS
+
+**Fires when** the public address that the browser reports through WebRTC differs from the address that the public address test saw for the same address type. `error`. It needs the public address test in the same run.
+
+**Rule text:** `Your browser uses the <IPv4 or IPv6> address <ip>, but the address test saw <ip>.`
+
+**When it can be wrong:**
+- The browser can use another route, for example a browser proxy or VPN extension.
+- The browser page and the address test can reach the internet by different paths.
+
+**Typical hypotheses:** the browser does not use the VPN tunnel; the browser uses its own proxy or VPN.
+
+### WEBRTC_NOT_COMPLETED
+
+**Fires when** the browser did not send a result within 30 seconds. `info`.
+
+**Rule text:** `The browser did not answer in time, so nw has no browser leak result.`
+
+**When it can be wrong:**
+- The browser may not have opened, or it can block WebRTC.
+- A browser extension can stop the page.
+- The network can block the address server.
+
+**Typical hypotheses:** no browser opened; WebRTC is disabled or blocked.
+
 ## Findings of nw reach
 
 These come from `nw reach` (see [Developer reachability](../reach/)). `nw reach` also reports `DNS_RESOLUTION_FAILURE` and `UNCLASSIFIED_FAILURE`, described above and below.

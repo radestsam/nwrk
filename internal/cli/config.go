@@ -67,7 +67,7 @@ func newConfigShowCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:   "show",
 		Short: "Print the effective settings and where each value came from",
-		Long:  "Print region, resolvers, timeout and color as they are in effect for this run, with the source of each: flag, environment, config file or default.",
+		Long:  "Print region, resolvers, timeout, color and leak provider as they are in effect for this run, with the source of each: flag, environment, config file or default.",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			s := a.settings
@@ -82,10 +82,11 @@ func newConfigShowCmd(a *app) *cobra.Command {
 			doc := configShowDoc{
 				SchemaVersion: SchemaVersion, ConfigPath: s.ConfigPath, ConfigExists: s.ConfigExists,
 				Settings: map[string]configValue{
-					"region":    {s.Region, s.RegionSource},
-					"resolvers": {list, src},
-					"timeout":   {s.Timeout.String(), s.TimeoutSource},
-					"color":     {s.Color, s.ColorSource},
+					"region":        {s.Region, s.RegionSource},
+					"resolvers":     {list, src},
+					"timeout":       {s.Timeout.String(), s.TimeoutSource},
+					"color":         {s.Color, s.ColorSource},
+					"leak.provider": {s.LeakProvider, s.LeakProviderSource},
 				},
 			}
 			if a.out.Format == output.JSON {
@@ -101,9 +102,10 @@ func newConfigShowCmd(a *app) *cobra.Command {
 				{"resolvers", "[" + strings.Join(quote(list), ", ") + "]", src},
 				{"timeout", fmt.Sprintf("%q", s.Timeout.String()), s.TimeoutSource},
 				{"color", fmt.Sprintf("%q", s.Color), s.ColorSource},
+				{"leak.provider", fmt.Sprintf("%q", s.LeakProvider), s.LeakProviderSource},
 			}
 			for _, r := range rows {
-				fmt.Fprintf(a.out.Out, "%-10s = %-34s %s\n", r[0], r[1], a.out.Dim("("+r[2]+")"))
+				fmt.Fprintf(a.out.Out, "%-14s = %-34s %s\n", r[0], r[1], a.out.Dim("("+r[2]+")"))
 			}
 			if s.RegionSource == settings.SourceDefault {
 				fmt.Fprintf(a.out.Out, "\n%s\n", a.out.Dim("The default region is used by nw doctor only; other commands use a region's resolvers only when you choose one."))

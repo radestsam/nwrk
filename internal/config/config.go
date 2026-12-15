@@ -29,6 +29,15 @@ type File struct {
 	// EndpointPresets are user-defined presets for nw reach, in the same
 	// format as the built-in ones.
 	EndpointPresets []endpoints.Preset `toml:"endpoint_presets"`
+	// Leak holds the settings of nw security leak.
+	Leak Leak `toml:"leak"`
+}
+
+// Leak is the [leak] table of the configuration file.
+type Leak struct {
+	// Provider selects the services that the leak tests use. "public"
+	// means third-party services.
+	Provider string `toml:"provider"`
 }
 
 // Path returns where the configuration file lives for the given operating
@@ -84,7 +93,7 @@ func Load(path string) (f File, exists bool, err error) {
 		return File{}, true, fmt.Errorf("%s: %w", path, err)
 	}
 	if u := md.Undecoded(); len(u) > 0 {
-		return File{}, true, fmt.Errorf("%s: unknown key %q (valid keys: region, resolvers, timeout, color, endpoint_presets)", path, u[0].String())
+		return File{}, true, fmt.Errorf("%s: unknown key %q (valid keys: region, resolvers, timeout, color, endpoint_presets, leak)", path, u[0].String())
 	}
 	if err := endpoints.ValidateUser(f.EndpointPresets); err != nil {
 		return File{}, true, fmt.Errorf("%s: %w", path, err)

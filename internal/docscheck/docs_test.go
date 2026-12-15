@@ -11,6 +11,7 @@ import (
 	"github.com/radestsam/nwrk/internal/diagnostics/engine"
 	"github.com/radestsam/nwrk/internal/diagnostics/rules"
 	"github.com/radestsam/nwrk/internal/domain"
+	"github.com/radestsam/nwrk/internal/leak"
 	"github.com/radestsam/nwrk/internal/regions"
 )
 
@@ -72,6 +73,24 @@ func TestEveryRuleIsDocumentedWithItsCaveats(t *testing.T) {
 	}
 	if !strings.Contains(findings, "## UNCLASSIFIED_FAILURE") {
 		t.Error("docs/findings.md must document UNCLASSIFIED_FAILURE")
+	}
+}
+
+func TestEveryLeakRuleIsDocumentedWithItsCaveats(t *testing.T) {
+	findings := doc(t, "findings.md")
+	for _, id := range leak.RuleIDs {
+		i := strings.Index(findings, "### "+id)
+		if i < 0 {
+			t.Errorf("docs/findings.md has no section for %s", id)
+			continue
+		}
+		section := findings[i:]
+		if j := strings.Index(section[4:], "\n#"); j >= 0 {
+			section = section[:j+4]
+		}
+		if !strings.Contains(section, "When it can be wrong") {
+			t.Errorf("%s: its section must list when it can be wrong", id)
+		}
 	}
 }
 

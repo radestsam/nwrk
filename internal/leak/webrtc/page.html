@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nw WebRTC leak test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body data-stun="{{.STUN}}">
+<h1>nw WebRTC leak test</h1>
+<p id="status">Collecting WebRTC candidates...</p>
+<p>This page runs on your own machine. It sends the result to nw only, and loads nothing from the internet. Your browser contacts the STUN server <code>{{.STUN}}</code>.</p>
+<script src="app.js"></script>
+</body>
+</html>
